@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>校园微光 BBS - 我们的校园广场</title>
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <!-- 顶部导航栏 -->
+  <header class="navbar">
+    <div class="nav-container">
+      <div class="brand">
+        <img src="images/logo.png" alt="Logo" class="logo" onerror="this.style.display='none'" />
+        <h1>校园微光 BBS</h1>
+      </div>
+      <div class="category-tabs" id="categoryTabs">
+        <button class="tab active" data-category="全部">全部</button>
+        <button class="tab" data-category="校园日常">校园日常</button>
+        <button class="tab" data-category="失物招领">失物招领</button>
+        <button class="tab" data-category="二手闲置">二手闲置</button>
+        <button class="tab" data-category="匿名树洞">匿名树洞</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- 主内容区 -->
+  <main class="container">
+    <!-- 发帖卡片 -->
+    <section class="post-editor card">
+      <h3>发布新动态</h3>
+      <form id="postForm">
+        <div class="form-row">
+          <input type="text" id="authorInput" placeholder="你的昵称（如：计算机系小王）" required maxlength="20" />
+          <select id="categorySelect">
+            <option value="校园日常">📌 校园日常</option>
+            <option value="失物招领">🔍 失物招领</option>
+            <option value="二手闲置">🛒 二手闲置</option>
+            <option value="匿名树洞">🌲 匿名树洞</option>
+          </select>
+        </div>
+        <textarea id="contentInput" rows="3" placeholder="分享新鲜事、寻找失物或吐槽..." required maxlength="500"></textarea>
+        <div class="form-footer">
+          <span class="tip" id="storageModeTip">当前模式：本地预览版（稍后接入 Supabase 云端）</span>
+          <button type="submit" class="btn-primary">发布帖子</button>
+        </div>
+      </form>
+    </section>
+
+    <!-- 帖子列表区 -->
+    <section id="postList" class="post-list">
+      <!-- 帖子卡片将由 JS 动态生成 -->
+    </section>
+  </main>
+
+  <script src="js/app.js"></script>
+</body>
+</html>
