@@ -6,7 +6,7 @@ const _supabase = supabase.createClient(supabaseUrl, supabaseKey);
 // 管理员通用删帖口令（建议改成只有你自己知道的密码）
 const ADMIN_DELETE_CODE = "admin888";
 // 发帖冷却时间（毫秒），这里设为 15 秒防刷屏
-const COOLDOWN_MS = 15000;
+const COOLDOWN_MS = 1000;
 
 let posts = [];
 let commentsMap = {}; // 按 post_id 存储对应评论列表
