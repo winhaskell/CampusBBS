@@ -1,37 +1,40 @@
-// 初始化默认演示数据（方便你直接预览效果）
-const defaultPosts = [
-  {
-    id: 1,
-    author: "图书馆常驻选手",
-    category: "失物招领",
-    content: "今天下午在三楼自习室靠窗位置捡到一副白色 AirPods 耳机盒，已交给一楼服务台阿姨啦，失主快去认领！",
-    likes: 12,
-    created_at: "2026-12-18 00:30"
-  },
-  {
-    id: 2,
-    author: "大四学姐",
-    category: "二手闲置",
-    content: "毕业出九成新台灯 + 考研英语真题全套，宿舍楼下自提，打包带走 30 元还送一盒咖啡！",
-    likes: 5,
-    created_at: "2026-12-17 21:15"
-  },
-  {
-    id: 3,
-    author: "某不愿透露姓名的同学",
-    category: "匿名树洞",
-    content: "晚风吹过操场的时候，突然觉得大学四年过得好快啊，希望期末周大家都能顺利不挂科！",
-    likes: 28,
-    created_at: "2026-12-17 19:40"
-  }
-];
+// 1. 初始化 Supabase 客户端
+const supabaseUrl = 'https://vphqdxjsucqvxvrxcull.supabase.co/';
+const supabaseKey = 'sb_publishable_-ELHNTxNeX6FlCfImimioA_exTAi_wb';
+const _supabase = supabase.createClient(supabaseUrl, supabaseKey);
 
-let posts = JSON.parse(localStorage.getItem("campus_bbs_posts")) || defaultPosts;
+let posts = [];
 let currentCategory = "全部";
 
 const postListEl = document.getElementById("postList");
 const postForm = document.getElementById("postForm");
 const categoryTabs = document.getElementById("categoryTabs");
+
+// 格式化时间显示
+function formatTime(isoString) {
+  if (!isoString) return "";
+  const now = new Date(isoString);
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+}
+
+// 从 Supabase 云端加载所有帖子
+async function fetchPosts() {
+  postListEl.innerHTML = `<div class="card" style="text-align:center;color:#6b7280;">正在连接云端加载动态...</div>`;
+
+  const { data, error } = await _supabase
+    .from("posts")
+    .select("*")
+    .order("created_at", { ascending: false });
+
+  if (error) {
+    console.error("加载帖子失败:", error);
+    postListEl.innerHTML = `<div class="card" style="text-align:center;color:#ef4444;">云端加载失败：${escapeHtml(error.message)}</div>`;
+    return;
+  }
+
+  posts = data || [];
+  renderPosts();
+}
 
 // 渲染帖子列表
 function renderPosts() {
@@ -48,10 +51,10 @@ function renderPosts() {
     <article class="card">
       <div class="post-header">
         <div class="author-info">
-          <div class="avatar">${escapeHtml(post.author.slice(0, 1))}</div>
+          <div class="avatar">${escapeHtml((post.author || "匿").slice(0, 1))}</div>
           <div>
-            <div class="author-name">${escapeHtml(post.author)}</div>
-            <div class="post-time">${post.created_at}</div>
+            <div class="author-name">${escapeHtml(post.author || "匿名同学")}</div>
+            <div class="post-time">${formatTime(post.created_at)}</div>
           </div>
         </div>
         <span class="badge">${escapeHtml(post.category)}</span>
@@ -66,8 +69,8 @@ function renderPosts() {
   `).join("");
 }
 
-// 发布新帖子
-postForm.addEventListener("submit", (e) => {
+// 发布新帖子到云端
+postForm.addEventListener("submit", async (e) => {
   e.preventDefault();
   const author = document.getElementById("authorInput").value.trim();
   const category = document.getElementById("categorySelect").value;
@@ -75,32 +78,54 @@ postForm.addEventListener("submit", (e) => {
 
   if (!author || !content) return;
 
-  const now = new Date();
-  const timeStr = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')} ${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`;
+  const submitBtn = postForm.querySelector('button[type="submit"]');
+  if (submitBtn) {
+    submitBtn.disabled = true;
+    submitBtn.textContent = "发布中...";
+  }
 
-  const newPost = {
-    id: Date.now(),
-    author,
-    category,
-    content,
-    likes: 0,
-    created_at: timeStr
-  };
+  const { data, error } = await _supabase
+    .from("posts")
+    .insert([{ author, category, content, likes: 0 }])
+    .select();
 
-  posts.unshift(newPost);
-  localStorage.setItem("campus_bbs_posts", JSON.stringify(posts));
+  if (submitBtn) {
+    submitBtn.disabled = false;
+    submitBtn.textContent = "发布帖子";
+  }
+
+  if (error) {
+    console.error("发布失败:", error);
+    alert("发布失败：" + error.message);
+    return;
+  }
+
+  // 将云端返回的新帖子（含真实 id 和时间）插入列表最前面
+  if (data && data.length > 0) {
+    posts.unshift(data[0]);
+  }
   
   document.getElementById("contentInput").value = "";
   renderPosts();
 });
 
-// 点赞功能
-window.likePost = function(id) {
+// 云端点赞功能
+window.likePost = async function(id) {
   const target = posts.find(p => p.id === id);
-  if (target) {
-    target.likes = (target.likes || 0) + 1;
-    localStorage.setItem("campus_bbs_posts", JSON.stringify(posts));
-    renderPosts();
+  if (!target) return;
+
+  const newLikes = (target.likes || 0) + 1;
+  // 先乐观更新界面，让点击零延迟
+  target.likes = newLikes;
+  renderPosts();
+
+  const { error } = await _supabase
+    .from("posts")
+    .update({ likes: newLikes })
+    .eq("id", id);
+
+  if (error) {
+    console.error("点赞同步失败:", error);
   }
 };
 
@@ -122,5 +147,5 @@ function escapeHtml(str) {
     .replace(/"/g, "&quot;");
 }
 
-// 首次加载渲染
-renderPosts();
+// 首次加载从云端拉取数据
+fetchPosts();
